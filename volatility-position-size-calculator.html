@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIG Volatility Size Calculator</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --card: #131a2b;
+    --border: #232c42;
+    --accent: #d4af37;
+    --accent-soft: #d4af3722;
+    --text: #eef1f7;
+    --muted: #93a0bb;
+    --green: #3ecf8e;
+    --red: #ef5a6f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #141c2f, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px 64px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 24px; }
+  .brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: contain; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-text strong { font-size: 14px; letter-spacing: 0.04em; color: var(--text); }
+  .brand-text span { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+  header { text-align: center; margin-bottom: 28px; }
+  header .badge {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 12px;
+  }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  header p { color: var(--muted); font-size: 15px; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 16px; }
+  label { display: block; font-size: 14px; margin-bottom: 6px; color: var(--text); }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 14px; }
+  input[type="number"] {
+    width: 100%;
+    background: #0e1526;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+  }
+  input[type="number"]:focus { outline: none; border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  button {
+    width: 100%;
+    background: var(--accent);
+    color: #16130a;
+    font-weight: 700;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  button:hover { filter: brightness(1.08); }
+  .result { display: none; }
+  .result.show { display: block; }
+  .multiplier {
+    font-size: 44px;
+    font-weight: 800;
+    text-align: center;
+    margin: 4px 0;
+  }
+  .multiplier.up { color: var(--green); }
+  .multiplier.down { color: var(--red); }
+  .multiplier.flat { color: var(--accent); }
+  .result-label { text-align: center; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .stat { background: #0e1526; border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+  .regime { text-align: center; margin-top: 16px; font-size: 14px; }
+  .regime span { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .regime.calm span { background: #3ecf8e22; color: var(--green); }
+  .regime.normal span { background: #d4af3722; color: var(--accent); }
+  .regime.storm span { background: #ef5a6f22; color: var(--red); }
+  .disclaimer {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .capture {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .capture input[type="email"] {
+    flex: 1;
+    background: #0e1526;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+  }
+  .capture button { width: auto; margin-top: 0; padding: 12px 20px; white-space: nowrap; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="https://nigwealth.com" class="brand">
+    <img src="nig-logo.png" alt="NextGen Investment Group logo">
+    <div class="brand-text">
+      <strong>NEXTGEN INVESTMENT GROUP</strong>
+      <span>Volatility Size Calculator</span>
+    </div>
+  </a>
+  <header>
+    <div class="badge">NIG Trading Tools</div>
+    <h1>NIG Volatility Size Calculator</h1>
+    <p>How much should you risk today? Compare today's ATR to your normal ATR to find out.</p>
+  </header>
+
+  <div class="card">
+    <h2>Your Inputs</h2>
+
+    <label for="instrument">Instrument (optional)</label>
+    <div class="hint">Just a label for your own reference — e.g. "ES," "NQ," "EUR/USD." The calculation itself works identically for any instrument, so this doesn't change the math (see note below).</div>
+    <input type="text" id="instrument" placeholder="e.g. ES, NQ, XAUUSD">
+
+    <label for="targetVol">Your normal ATR for this instrument</label>
+    <div class="hint">Add the ATR indicator to your chart (TradingView, MT4/5, NinjaTrader, and cTrader all have it built in) and note its typical value over the last few weeks. Use whatever timeframe you trade — just be consistent between the two fields below.</div>
+    <input type="number" id="targetVol" value="45" step="0.1" min="0.1">
+
+    <label for="forecastVol">Today's ATR reading</label>
+    <div class="hint">The current ATR value shown on your chart right now, same instrument and timeframe as above.</div>
+    <input type="number" id="forecastVol" value="82" step="0.1" min="0.1">
+
+    <div class="hint" style="background:#0e1526; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-top:4px;">
+      <strong style="color:var(--text);">Why no instrument dropdown?</strong> This tool compares a ratio (today's ATR ÷ your normal ATR), and a ratio has no units — it works the same whether your two numbers came from ES, Gold, or a forex pair. You don't need to tell the calculator which instrument it is; you just need to read both numbers off that instrument's own chart.
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="baseRisk">Your normal risk per trade (%)</label>
+        <input type="number" id="baseRisk" value="1" step="0.1" min="0.01">
+      </div>
+      <div>
+        <label for="accountSize">Account size ($)</label>
+        <input type="number" id="accountSize" value="10000" step="100" min="1">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="stopLoss">Stop loss (points / pips)</label>
+        <input type="number" id="stopLoss" value="20" step="0.1" min="0.01">
+      </div>
+      <div>
+        <label for="pipValue">Value per point / pip ($)</label>
+        <input type="number" id="pipValue" value="10" step="0.01" min="0.01">
+      </div>
+    </div>
+    <div class="hint">Confirm the exact point/pip value for your instrument in your broker's contract specifications before sizing a live trade.</div>
+
+    <button onclick="calculate()">Calculate Position Size</button>
+  </div>
+
+  <div class="card result" id="resultCard">
+    <h2 id="resultHeading">Result</h2>
+    <div class="result-label">Position Size Multiplier</div>
+    <div class="multiplier" id="multiplierOut">–</div>
+    <div class="regime" id="regimeOut"></div>
+
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="v" id="adjustedRiskOut">–</div>
+        <div class="l">Adjusted risk per trade</div>
+      </div>
+      <div class="stat">
+        <div class="v" id="dollarRiskOut">–</div>
+        <div class="l">Dollar risk per trade</div>
+      </div>
+      <div class="stat">
+        <div class="v" id="normalPositionOut">–</div>
+        <div class="l">Your usual position size</div>
+      </div>
+      <div class="stat">
+        <div class="v" id="adjustedPositionOut">–</div>
+        <div class="l">Today's position size</div>
+      </div>
+    </div>
+
+    <div id="summaryOut" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); font-size:14px; line-height:1.6; color:var(--text);"></div>
+  </div>
+
+  <div class="card">
+    <h2>Make This Part Of Your Routine</h2>
+    <p style="color:var(--muted); font-size:14px; margin-top:0;">Pro traders calculate this daily, before they trade — not once and forget it. Bookmark this page and run it before every session, since ATR changes day to day.</p>
+  </div>
+
+  <div class="disclaimer">
+    This tool estimates position size based on volatility relative to a target level — it does not predict market direction. Educational tool only, not financial advice. Past volatility does not guarantee future results. Trading involves risk of loss.
+  </div>
+</div>
+
+<script>
+function calculate() {
+  const targetVol = parseFloat(document.getElementById('targetVol').value);
+  const forecastVol = parseFloat(document.getElementById('forecastVol').value);
+  const baseRisk = parseFloat(document.getElementById('baseRisk').value);
+  const accountSize = parseFloat(document.getElementById('accountSize').value);
+  const stopLoss = parseFloat(document.getElementById('stopLoss').value);
+  const pipValue = parseFloat(document.getElementById('pipValue').value);
+
+  if (!targetVol || !forecastVol || !baseRisk || !accountSize) return;
+
+  let multiplier = targetVol / forecastVol;
+  multiplier = Math.max(0.25, Math.min(2.0, multiplier));
+
+  const adjustedRisk = baseRisk * multiplier;
+  const normalDollarRisk = accountSize * (baseRisk / 100);
+  const dollarRisk = accountSize * (adjustedRisk / 100);
+
+  const canSizePositions = stopLoss > 0 && pipValue > 0;
+  const normalPosition = canSizePositions ? normalDollarRisk / (stopLoss * pipValue) : null;
+  const adjustedPosition = canSizePositions ? dollarRisk / (stopLoss * pipValue) : null;
+
+  const multEl = document.getElementById('multiplierOut');
+  multEl.textContent = multiplier.toFixed(2) + 'x';
+  multEl.className = 'multiplier ' + (multiplier > 1.05 ? 'up' : multiplier < 0.95 ? 'down' : 'flat');
+
+  document.getElementById('adjustedRiskOut').textContent = adjustedRisk.toFixed(2) + '%';
+  document.getElementById('dollarRiskOut').textContent = '$' + dollarRisk.toFixed(2);
+  document.getElementById('normalPositionOut').textContent = normalPosition != null ? normalPosition.toFixed(2) : '—';
+  document.getElementById('adjustedPositionOut').textContent = adjustedPosition != null ? adjustedPosition.toFixed(2) : '—';
+
+  const regimeEl = document.getElementById('regimeOut');
+  let regimeClass, regimeText, regimeWord;
+  if (forecastVol < targetVol * 0.8) { regimeClass = 'calm'; regimeText = 'Calm — below target'; regimeWord = 'calmer'; }
+  else if (forecastVol > targetVol * 1.3) { regimeClass = 'storm'; regimeText = 'Storm — well above target'; regimeWord = 'more violent'; }
+  else { regimeClass = 'normal'; regimeText = 'Normal range'; regimeWord = 'about normal'; }
+  regimeEl.className = 'regime ' + regimeClass;
+  regimeEl.innerHTML = '<span>' + regimeText + '</span>';
+
+  const instrument = document.getElementById('instrument').value.trim();
+  const instrumentLabel = instrument || 'this instrument';
+  document.getElementById('resultHeading').textContent = instrument ? 'Result — ' + instrument : 'Result';
+
+  // Plain-English summary — what changed and what to actually do about it.
+  const pctDiff = Math.abs(((forecastVol - targetVol) / targetVol) * 100);
+  const direction = multiplier < 0.99 ? 'reduce' : multiplier > 1.01 ? 'increase' : 'keep';
+  let summary;
+  if (direction === 'keep') {
+    summary = `Today's ATR on ${instrumentLabel} is close to your normal level — conditions are ${regimeWord} than usual, so keep your risk as is: ${baseRisk}% (${'$' + normalDollarRisk.toFixed(2)}) per trade.`;
+  } else {
+    const contractPart = canSizePositions
+      ? ` That's roughly ${normalPosition.toFixed(2)} contracts/lots down to ${adjustedPosition.toFixed(2)} at your stop distance.`
+      : ' Add your stop-loss distance and value per point above to see this as an actual contract/lot count.';
+    summary = `Today's ATR on ${instrumentLabel} is ${pctDiff.toFixed(0)}% ${forecastVol > targetVol ? 'above' : 'below'} your normal level — conditions are ${regimeWord} than usual. ${direction === 'reduce' ? 'Size down' : 'Size up'} from your usual ${baseRisk}% (${'$' + normalDollarRisk.toFixed(2)}) to ${adjustedRisk.toFixed(2)}% (${'$' + dollarRisk.toFixed(2)}) per trade.${contractPart}`;
+  }
+  document.getElementById('summaryOut').textContent = summary;
+
+  document.getElementById('resultCard').classList.add('show');
+}
+
+// Run once on load with default values so visitors see it working immediately
+calculate();
+</script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIG Volatility Size Calculator — Free Tool</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --card: #131a2b;
+    --border: #232c42;
+    --accent: #d4af37;
+    --accent-soft: #d4af3722;
+    --text: #eef1f7;
+    --muted: #93a0bb;
+    --green: #3ecf8e;
+    --red: #ef5a6f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #141c2f, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px 64px;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 24px; }
+  .brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: contain; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-text strong { font-size: 14px; letter-spacing: 0.04em; color: var(--text); }
+  .brand-text span { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+  header { text-align: center; margin-bottom: 36px; }
+  header .badge {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 28px; margin: 0 0 10px; line-height: 1.25; }
+  header p { color: var(--muted); font-size: 15px; margin: 0; max-width: 520px; margin: 0 auto; }
+
+  section.benefits { margin-bottom: 32px; }
+  .benefits h2 { font-size: 20px; text-align: center; margin: 0 0 22px; }
+  .pain-grid { display: grid; gap: 14px; }
+  .pain-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .pain-card .icon { font-size: 22px; line-height: 1; margin-top: 2px; }
+  .pain-card h3 { font-size: 15px; margin: 0 0 4px; }
+  .pain-card p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5; }
+  .pain-card .fix { color: var(--accent); font-weight: 600; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 16px; }
+
+  /* Locked preview overlay */
+  .calc-preview-wrap { position: relative; }
+  .calc-preview {
+    filter: blur(3px) grayscale(0.3);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+  }
+  .lock-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    gap: 10px;
+  }
+  .lock-overlay .lock-icon { font-size: 30px; }
+  .lock-overlay p {
+    color: var(--text);
+    font-weight: 700;
+    font-size: 16px;
+    margin: 0;
+    max-width: 320px;
+  }
+  .lock-overlay a {
+    color: #16130a;
+    background: var(--accent);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: 999px;
+  }
+
+  label { display: block; font-size: 14px; margin-bottom: 6px; color: var(--text); }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 14px; }
+  input[type="number"] {
+    width: 100%;
+    background: #0e1526;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .multiplier { font-size: 44px; font-weight: 800; text-align: center; margin: 4px 0; color: var(--red); }
+  .result-label { text-align: center; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  .regime { text-align: center; margin-top: 10px; }
+  .regime span { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; text-transform: uppercase; background: #ef5a6f22; color: var(--red); }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .stat { background: #0e1526; border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .stat .v { font-size: 20px; font-weight: 700; }
+  .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+
+  /* Email capture — the primary, required CTA */
+  .capture-card { border-color: var(--accent); }
+  .capture-card h2 { color: var(--accent); }
+  .capture-card p.lead { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .capture {
+    display: flex;
+    gap: 10px;
+  }
+  .capture input[type="email"] {
+    flex: 1;
+    background: #0e1526;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 15px;
+    padding: 14px 16px;
+    border-radius: 10px;
+  }
+  .capture button {
+    background: var(--accent);
+    color: #16130a;
+    font-weight: 700;
+    font-size: 15px;
+    border: none;
+    border-radius: 10px;
+    padding: 0 22px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .capture button:hover { filter: brightness(1.08); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
+
+  .success-state { display: none; text-align: center; padding: 10px 0; }
+  .success-state.show { display: block; }
+  .success-state .check { font-size: 40px; margin-bottom: 8px; }
+  .success-state h3 { margin: 0 0 6px; font-size: 18px; }
+  .success-state p { color: var(--muted); font-size: 14px; margin: 0; }
+
+  .disclaimer {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="https://nigwealth.com" class="brand">
+    <img src="nig-logo.png" alt="NextGen Investment Group logo">
+    <div class="brand-text">
+      <strong>NEXTGEN INVESTMENT GROUP</strong>
+      <span>Volatility Size Calculator</span>
+    </div>
+  </a>
+  <header>
+    <div class="badge">NIG Trading Tools — Free</div>
+    <h1>NIG Volatility Size Calculator</h1>
+    <p>Stop guessing how much to risk — the free calculator that turns the ATR you already have on your chart into a real position-size number, no fixed % you never adjust, no complicated math.</p>
+  </header>
+
+  <div class="card capture-card" id="get-calculator">
+    <h2>Get Your Free Calculator</h2>
+    <p class="lead">Enter your email and we'll send you the link to your own live, editable version — plug in any instrument and get your position size in seconds.</p>
+
+    <iframe
+      src="https://api.leadconnectorhq.com/widget/form/4pgclytcekVoILAVq9RC"
+      style="width:100%;height:736px;border:none;border-radius:8px"
+      id="inline-4pgclytcekVoILAVq9RC"
+      data-layout="{'id':'INLINE'}"
+      data-trigger-type="alwaysShow"
+      data-trigger-value=""
+      data-activation-type="alwaysActivated"
+      data-activation-value=""
+      data-deactivation-type="neverDeactivate"
+      data-deactivation-value=""
+      data-form-name="NIG Volatility Size Calculator "
+      data-height="736"
+      data-layout-iframe-id="inline-4pgclytcekVoILAVq9RC"
+      data-form-id="4pgclytcekVoILAVq9RC"
+      title="NIG Volatility Size Calculator "
+    ></iframe>
+
+    <div class="note">No spam. Just your calculator and occasional trading tools from NIG.</div>
+  </div>
+
+  <section class="benefits">
+    <h2>Why traders blow accounts even with a "good" strategy</h2>
+    <div class="pain-grid">
+      <div class="pain-card">
+        <div class="icon">💥</div>
+        <div>
+          <h3>Same size, every day, regardless of conditions</h3>
+          <p>Most traders risk the same 1% (or whatever they picked once) no matter how calm or violent the market is right now. <span class="fix">The fix:</span> size down automatically when today's ATR is running hot, size up when it's calm — same edge, less exposure to the moves that actually blow accounts.</p>
+        </div>
+      </div>
+      <div class="pain-card">
+        <div class="icon">🎲</div>
+        <div>
+          <h3>No real signal for when to cut size</h3>
+          <p>"Trade smaller when it's risky" is common advice with no actual number behind it. <span class="fix">The fix:</span> a real multiplier — 0.55x, 1.2x, whatever today's ATR calls for — using the indicator you already have on your chart, not a vague feeling.</p>
+        </div>
+      </div>
+      <div class="pain-card">
+        <div class="icon">🧊</div>
+        <div>
+          <h3>Sitting out entirely during volatile weeks</h3>
+          <p>The opposite mistake — going flat and missing the bigger moves a high-ATR day actually creates. <span class="fix">The fix:</span> stay in with a smaller, appropriately-sized position instead of an all-or-nothing choice.</p>
+        </div>
+      </div>
+      <div class="pain-card">
+        <div class="icon">📊</div>
+        <div>
+          <h3>"I don't even know my volatility number"</h3>
+          <p>Most sizing tools ask for numbers you've never heard of. <span class="fix">The fix:</span> this one only needs ATR — a standard indicator already built into TradingView, MT4/5, NinjaTrader, and cTrader. If you can read your chart, you can use this.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="card">
+    <h2>See It In Action</h2>
+    <p style="color:var(--muted); font-size:13px; margin-top:0;">Works for any instrument — ES, NQ, Gold, forex pairs, anything with a chart. Since it compares a ratio, not an absolute number, you don't need to tell it which instrument you're using — just read both ATR values off that instrument's own chart.</p>
+    <div class="calc-preview-wrap">
+      <div class="calc-preview">
+        <div class="row">
+          <div>
+            <label>Your normal ATR for this instrument</label>
+            <input type="number" value="45" disabled>
+          </div>
+          <div>
+            <label>Today's ATR reading</label>
+            <input type="number" value="82" disabled>
+          </div>
+        </div>
+        <div class="result-label">Position Size Multiplier</div>
+        <div class="multiplier">0.55x</div>
+        <div class="regime"><span>Storm Regime</span></div>
+        <div class="stat-grid">
+          <div class="stat"><div class="v">0.55%</div><div class="l">Adjusted risk / trade</div></div>
+          <div class="stat"><div class="v">$55.00</div><div class="l">Dollar risk / trade</div></div>
+          <div class="stat"><div class="v">0.50</div><div class="l">Your usual position size</div></div>
+          <div class="stat"><div class="v">0.27</div><div class="l">Today's position size</div></div>
+        </div>
+        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); font-size:13px; line-height:1.6;">
+          Today's ATR is 82% above your normal level — conditions are more violent than usual. Size down from your usual 1% ($100.00, 0.50 lots) to 0.55% ($55.00, 0.27 lots) today.
+        </div>
+      </div>
+      <div class="lock-overlay">
+        <div class="lock-icon">🔒</div>
+        <p>Unlock the live calculator to run your own numbers</p>
+        <a href="#get-calculator">Enter your email above ↑</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    This tool estimates position size based on volatility relative to a target level — it does not predict market direction. Educational tool only, not financial advice. Past volatility does not guarantee future results. Trading involves risk of loss.
+  </div>
+</div>
+
+<script src="https://link.msgsndr.com/js/form_embed.js"></script>
+</body>
+</html>
