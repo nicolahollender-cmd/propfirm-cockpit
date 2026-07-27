@@ -24,8 +24,10 @@
     color: var(--text);
     min-height: 100vh;
     padding: 32px 16px 64px;
+    line-height: 1.6;
   }
   .wrap { max-width: 640px; margin: 0 auto; }
+  p, .hint, label { text-align: left; }
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; margin-bottom: 24px; }
   .brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: contain; }
   .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
@@ -52,10 +54,10 @@
     padding: 24px;
     margin-bottom: 20px;
   }
-  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 16px; }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin: 0 0 16px; }
   label { display: block; font-size: 14px; margin-bottom: 6px; color: var(--text); }
-  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 14px; }
-  input[type="number"] {
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 14px; line-height: 1.6; }
+  input[type="number"], input[type="text"] {
     width: 100%;
     background: #0e1526;
     border: 1px solid var(--border);
@@ -65,7 +67,8 @@
     border-radius: 10px;
     margin-bottom: 4px;
   }
-  input[type="number"]:focus { outline: none; border-color: var(--accent); }
+  input[type="text"]::placeholder { color: var(--muted); }
+  input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent); }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   button {
     width: 100%;
@@ -97,10 +100,10 @@
   .stat .v { font-size: 20px; font-weight: 700; }
   .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
   .regime { text-align: center; margin-top: 16px; font-size: 14px; }
-  .regime span { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; text-transform: uppercase; }
-  .regime.calm span { background: #3ecf8e22; color: var(--green); }
-  .regime.normal span { background: #d4af3722; color: var(--accent); }
-  .regime.storm span { background: #ef5a6f22; color: var(--red); }
+  .regime span { font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .regime.calm span { color: var(--green); }
+  .regime.normal span { color: var(--accent); }
+  .regime.storm span { color: var(--red); }
   .disclaimer {
     font-size: 12px;
     color: var(--muted);
@@ -147,19 +150,19 @@
     <h2>Your Inputs</h2>
 
     <label for="instrument">Instrument (optional)</label>
-    <div class="hint">Just a label for your own reference — e.g. "ES," "NQ," "EUR/USD." The calculation itself works identically for any instrument, so this doesn't change the math (see note below).</div>
-    <input type="text" id="instrument" placeholder="e.g. ES, NQ, XAUUSD">
+    <div class="hint">The calculation works identically for any instrument<br>(e.g. ES/NQ, Gold) — this is just a label for your own reference, it doesn't change the math (see note below).</div>
+    <input type="text" id="instrument" placeholder="Optional">
 
     <label for="targetVol">Your normal ATR for this instrument</label>
-    <div class="hint">Add the ATR indicator to your chart (TradingView, MT4/5, NinjaTrader, and cTrader all have it built in) and note its typical value over the last few weeks. Use whatever timeframe you trade — just be consistent between the two fields below.</div>
+    <div class="hint">Add the ATR indicator to your chart and look back <strong style="color:var(--text);">3 months</strong>, not just a few weeks — note the typical/average value over that stretch. Volatility has real seasonal patterns (summer is often quieter, fall often busier), so a short lookback risks anchoring "normal" to whatever season you happen to be checking in. Use whatever timeframe you trade — just be consistent between the two fields below.</div>
     <input type="number" id="targetVol" value="45" step="0.1" min="0.1">
 
     <label for="forecastVol">Today's ATR reading</label>
     <div class="hint">The current ATR value shown on your chart right now, same instrument and timeframe as above.</div>
     <input type="number" id="forecastVol" value="82" step="0.1" min="0.1">
 
-    <div class="hint" style="background:#0e1526; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-top:4px;">
-      <strong style="color:var(--text);">Why no instrument dropdown?</strong> This tool compares a ratio (today's ATR ÷ your normal ATR), and a ratio has no units — it works the same whether your two numbers came from ES, Gold, or a forex pair. You don't need to tell the calculator which instrument it is; you just need to read both numbers off that instrument's own chart.
+    <div class="hint" style="margin-top:4px;">
+      Why no instrument dropdown? This tool compares a ratio (today's ATR ÷ your normal ATR), and a ratio has no units — it works the same whether your two numbers came from ES, Gold, or a forex pair. You don't need to tell the calculator which instrument it is; you just need to read both numbers off that instrument's own chart.
     </div>
 
     <div class="row">
