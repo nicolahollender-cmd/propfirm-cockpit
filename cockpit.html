@@ -208,6 +208,22 @@ function fmtPct(n, digits = 1) {
   if (n === null || n === undefined || isNaN(n)) return '—';
   return `${n.toFixed(digits)}%`;
 }
+// Balsara-style risk of ruin — same formula as the standalone
+// "NIG Stop Blowing Your Account Calculator" (risk-of-ruin-calculator.html).
+// Edge = (winRate x payoffRatio) - lossRate; Units = threshold% / risk%;
+// RoR = ((1-Edge)/(1+Edge)) ^ Units. Edge <= 0 -> ruin treated as certain long-run.
+function riskOfRuinPct(winRatePct, payoffRatio, riskPct, thresholdPct) {
+  const p = winRatePct / 100;
+  const q = 1 - p;
+  const edge = (p * payoffRatio) - q;
+  if (edge <= 0) return 100;
+  if (riskPct <= 0) return 0;
+  const units = thresholdPct / riskPct;
+  const ratio = (1 - edge) / (1 + edge);
+  let ror = Math.pow(ratio, units) * 100;
+  if (!isFinite(ror) || isNaN(ror)) ror = 0;
+  return Math.max(0, Math.min(100, ror));
+}
 function fmtDuration(min) {
   if (min === null || min === undefined || isNaN(min)) return '—';
   if (min < 60) return `${Math.round(min)}m`;
@@ -841,6 +857,9 @@ function App() {
   const [tradesToSurvive, setTradesToSurvive] = useState(3);
   const [volTargetPct, setVolTargetPct] = useState(50);
   const [volForecastPct, setVolForecastPct] = useState(50);
+  const [rorWinRate, setRorWinRate] = useState(42);
+  const [rorPayoffRatio, setRorPayoffRatio] = useState(1.8);
+  const [rorDrawdownPct, setRorDrawdownPct] = useState(10);
 
   const effectiveBalance = calcBalance != null ? calcBalance : evalResult.balance;
   const riskAmount = effectiveBalance * (calcRiskPct / 100);
@@ -870,6 +889,11 @@ function App() {
   const volAdjustedRiskPct = calcRiskPct * volMultiplier;
   const volAdjustedRiskAmount = effectiveBalance * (volAdjustedRiskPct / 100);
   const volAdjustedPositionSize = calcStopLoss > 0 && calcPipValue > 0 ? volAdjustedRiskAmount / (calcStopLoss * calcPipValue) : 0;
+
+  // Risk of ruin — reuses the risk % per trade already entered above in this tab.
+  const rorEdge = (rorWinRate / 100) * rorPayoffRatio - (1 - rorWinRate / 100);
+  const rorRuinRisk = riskOfRuinPct(rorWinRate, rorPayoffRatio, calcRiskPct, 100);
+  const rorDrawdownRisk = riskOfRuinPct(rorWinRate, rorPayoffRatio, calcRiskPct, rorDrawdownPct);
 
   // -------------------------------------------------------------------------
   // Settings handlers
@@ -1308,6 +1332,58 @@ function App() {
                     </>
                   ) : (
                     <>Today's ATR is close to your normal level — keep your risk as is: {calcRiskPct}% ({fmtUSD(riskAmount)}) per trade.</>
+                  )}
+                </div>
+              </ProGate>
+            </div>
+
+            <div className="rounded-lg p-5 space-y-3" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+              <div className="flex items-center gap-2">
+                <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: C.textDim }}>NIG Stop Blowing Account Calculator</div>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded tracking-widest" style={{ background: `${C.amber}22`, color: C.amber }}>PRO</span>
+              </div>
+              <ProGate unlocked={licenseUnlocked} title="Risk of ruin is a Pro feature" onUnlock={() => setTab('settings')}>
+                <div className="text-[11px]" style={{ color: C.textFaint }}>
+                  Uses your actual win rate and payoff ratio to check whether your risk per trade above ({calcRiskPct}%) is sound long-run — not just today's setup.
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <FieldLabel>Your win rate (%)</FieldLabel>
+                    <input type="number" step="1" min="1" max="99" className={inputClass} style={inputStyle}
+                      value={rorWinRate} onChange={e => setRorWinRate(parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <div>
+                    <FieldLabel>Avg win ÷ avg loss (payoff ratio)</FieldLabel>
+                    <input type="number" step="0.1" min="0.1" className={inputClass} style={inputStyle}
+                      value={rorPayoffRatio} onChange={e => setRorPayoffRatio(parseFloat(e.target.value) || 0)} />
+                  </div>
+                </div>
+                <div>
+                  <FieldLabel>Max drawdown you want to avoid (%)</FieldLabel>
+                  <input type="number" step="1" min="1" max="100" className={inputClass} style={inputStyle}
+                    value={rorDrawdownPct} onChange={e => setRorDrawdownPct(parseFloat(e.target.value) || 0)} />
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2" style={{ borderTop: `1px solid ${C.border}` }}>
+                  <div className="rounded-md p-3 text-center" style={{ background: C.bg }}>
+                    <div className="text-2xl font-bold" style={{ fontFamily: FONT_MONO, color: rorDrawdownRisk < 20 ? C.green : rorDrawdownRisk < 60 ? C.amber : C.red }}>
+                      {fmtPct(rorDrawdownRisk, rorDrawdownRisk < 1 ? 2 : 1)}
+                    </div>
+                    <div className="text-[10px] uppercase tracking-wider mt-1" style={{ color: C.textDim }}>Risk of hitting {rorDrawdownPct}% drawdown</div>
+                  </div>
+                  <div className="rounded-md p-3 text-center" style={{ background: C.bg }}>
+                    <div className="text-2xl font-bold" style={{ fontFamily: FONT_MONO, color: rorRuinRisk < 5 ? C.green : rorRuinRisk < 30 ? C.amber : C.red }}>
+                      {fmtPct(rorRuinRisk, rorRuinRisk < 1 ? 2 : 1)}
+                    </div>
+                    <div className="text-[10px] uppercase tracking-wider mt-1" style={{ color: C.textDim }}>Risk of total ruin</div>
+                  </div>
+                </div>
+                <div className="text-xs leading-relaxed pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+                  {rorEdge <= 0 ? (
+                    <>With a {rorWinRate}% win rate and a {rorPayoffRatio}:1 payoff ratio, you don't have a positive edge — the math says this loses money over enough trades, regardless of risk per trade. Fix the win rate or payoff ratio first; changing risk % alone won't save a losing edge.</>
+                  ) : rorDrawdownRisk > 50 ? (
+                    <>At {calcRiskPct}% risk per trade, you have a {fmtPct(rorDrawdownRisk, rorDrawdownRisk < 1 ? 2 : 1)} chance of hitting your {rorDrawdownPct}% drawdown limit before your edge plays out. Consider lowering risk per trade above.</>
+                  ) : (
+                    <>You have a positive edge and a {fmtPct(rorDrawdownRisk, rorDrawdownRisk < 1 ? 2 : 1)} chance of hitting your {rorDrawdownPct}% drawdown limit at {calcRiskPct}% risk per trade. This assumes your win rate and payoff ratio hold steady — re-check as real results come in.</>
                   )}
                 </div>
               </ProGate>
