@@ -304,7 +304,20 @@
     backdrop-filter: blur(4px);
   }
   .lead-modal-overlay.show { display: flex; }
-  .lead-modal-overlay .lead-card { position: relative; }
+  .lead-modal-overlay .lead-card { position: relative; margin: auto; }
+  .lead-modal-overlay { overflow-y: auto; }
+  /* The GHL embed script (form_embed.js) hides every widget/form iframe off-screen until it activates it,
+     and it never activates a form inside a closed modal. Force the opt-in form visible. */
+  #ghl-lead-form {
+    position: static !important;
+    left: auto !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    height: 680px !important;
+    min-height: 680px !important;
+    background: #fff;
+  }
   .lead-modal-close {
     position: absolute;
     top: 14px;
@@ -1072,7 +1085,7 @@
       id="ghl-lead-form"
       style="width:100%;min-height:480px;border:none;border-radius:8px;margin-top:12px;"
       scrolling="no"
-      loading="lazy"
+      title="Free Fast Pass Navigator sign-up"
     ></iframe>
   </div>
 </div>
