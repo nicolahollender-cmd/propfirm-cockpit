@@ -1142,8 +1142,14 @@
 
   // GHL posts a message when the form is submitted successfully
   window.addEventListener('message', function (e) {
-    if (e.data && (e.data.type === 'form-submitted' || e.data === 'form-submitted' ||
-        (typeof e.data === 'object' && e.data.event === 'form_submitted'))) {
+    // Only react to the opt-in form iframe, whatever shape GHL's submit message has
+    var fromLeadForm = false;
+    try { fromLeadForm = e.source === document.getElementById('ghl-lead-form').contentWindow; } catch (err) {}
+    var raw = '';
+    try { raw = typeof e.data === 'string' ? e.data : JSON.stringify(e.data); } catch (err) {}
+    var looksSubmitted = fromLeadForm && raw && raw.indexOf('iFrameSizer') !== 0 && /submit/i.test(raw);
+    if (looksSubmitted || (e.data && (e.data.type === 'form-submitted' || e.data === 'form-submitted' ||
+        (typeof e.data === 'object' && e.data.event === 'form_submitted')))) {
       localStorage.setItem(LEAD_STORAGE_KEY, 'true');
       setTimeout(function () {
         window.location.href = FREE_COCKPIT_URL;
