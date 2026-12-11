@@ -158,6 +158,16 @@ function isValidLicenseKey(key) {
   return norm[15] === expected;
 }
 
+// Blocked keys: when a subscription is cancelled or a payment fails, a workflow adds an empty file
+// revoked/<KEY>.json (key without dashes) to this site. A 200 answer means the key is blocked.
+// No answer (offline, error) or 404 keeps Pro unlocked, so paying users are never locked out by a glitch.
+async function isKeyBlocked(key) {
+  try {
+    const r = await fetch('revoked/' + normalizeLicenseKey(key) + '.json?t=' + Date.now(), { cache: 'no-store' });
+    return r.status === 200;
+  } catch (e) { return false; }
+}
+
 // ---------------------------------------------------------------------------
 // Firm rule presets
 // ---------------------------------------------------------------------------
@@ -666,6 +676,14 @@ function App() {
     if (l) {
       if (l.unlocked) setLicenseUnlocked(true);
       if (l.key) setLicenseKey(l.key);
+      if (l.unlocked && l.key) {
+        isKeyBlocked(l.key).then(blocked => {
+          if (blocked) {
+            setLicenseUnlocked(false);
+            setLicenseMessage({ type: 'error', text: 'Your Pro subscription has ended, so Pro features are locked. Renew any time to unlock them again.' });
+          }
+        });
+      }
     }
   }, []);
 
@@ -674,10 +692,15 @@ function App() {
     saveLocal('pf-license', { key: licenseKey, unlocked: licenseUnlocked });
   }, [licenseKey, licenseUnlocked]);
 
-  function verifyLicense() {
+  async function verifyLicense() {
     const key = licenseKey.trim();
     if (!key) {
       setLicenseMessage({ type: 'error', text: 'Enter a license key first.' });
+      return;
+    }
+    if (isValidLicenseKey(key) && await isKeyBlocked(key)) {
+      setLicenseUnlocked(false);
+      setLicenseMessage({ type: 'error', text: 'This key is no longer active because the subscription ended. Renew to unlock Pro again.' });
       return;
     }
     if (isValidLicenseKey(key)) {
