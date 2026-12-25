@@ -1081,7 +1081,14 @@ function App() {
               mode="risk"
               valueLabel={fmtPct((evalResult.ddUsed / (evalResult.ddAllowed || 1)) * 100)}
               capLabel={`${rules.maxOverallDrawdownPct}%`}
-              sub={`${fmtUSD(evalResult.ddUsed)} drawdown of ${fmtUSD(evalResult.ddAllowed)} allowed`}
+              sub={<>
+                {fmtUSD(evalResult.ddUsed)} drawdown of {fmtUSD(evalResult.ddAllowed)} allowed
+                {evalResult.ddAllowed > 0 && (
+                  <span className="block mt-1 text-sm font-semibold" style={{ color: C.text }}>
+                    Account fails below {fmtUSD((rules.drawdownType === 'trailing' ? evalResult.peak : startingBalance) - evalResult.ddAllowed)}
+                  </span>
+                )}
+              </>}
             />
             <TapeGauge
               label="Trading Days"
@@ -1114,7 +1121,7 @@ function App() {
                     Best day ({consistency.bestDayDate}) made <span style={{ color: C.text, fontFamily: FONT_MONO }}>{fmtUSD(consistency.bestDayProfit)}</span> —
                     that's <span style={{ color: C.text, fontFamily: FONT_MONO }}>{fmtPct(consistency.consistencyPct)}</span> of total profit
                     ({fmtUSD(consistency.totalProfit)}). Many firms require this to stay under 40-50% of total profit before payout —
-                    verify the exact figure in your firm's rulebook.
+                    verify the exact figure in your Prop Firm rulebook.
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <TapeGauge
@@ -1164,7 +1171,7 @@ function App() {
           <p className="text-xs leading-relaxed" style={{ color: C.textFaint }}>
             Rule presets are approximate starting points for common evaluation models — exact percentages, drawdown
             calculation methods, and trading-day requirements vary by firm, account size, and change over time.
-            Always verify against your firm's current rulebook in the Rules &amp; Settings tab. This tool does not
+            Always verify against your Prop Firm's current rulebook in the Rules &amp; Settings tab. This tool does not
             guarantee passing an evaluation and is not financial advice.
           </p>
         </div>
