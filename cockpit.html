@@ -175,7 +175,8 @@ const FIRM_PRESETS = {
   ftmo_p1: { name: 'FTMO — Challenge (Step 1)', profitTargetPct: 10, maxDailyLossPct: 5, maxOverallDrawdownPct: 10, drawdownType: 'static', minTradingDays: 4 },
   ftmo_p2: { name: 'FTMO — Verification (Step 2)', profitTargetPct: 5, maxDailyLossPct: 5, maxOverallDrawdownPct: 10, drawdownType: 'static', minTradingDays: 4 },
   the5ers: { name: 'The5ers — Bootcamp (typical)', profitTargetPct: 8, maxDailyLossPct: 5, maxOverallDrawdownPct: 4, drawdownType: 'static', minTradingDays: 0 },
-  apex: { name: 'Apex Trader Funding — Evaluation', profitTargetPct: 6, maxDailyLossPct: null, maxOverallDrawdownPct: 6, drawdownType: 'trailing', minTradingDays: 1 },
+  apex: { name: 'Apex 50K — Evaluation (new, $2,000 drawdown)', profitTargetPct: 6, maxDailyLossPct: null, maxOverallDrawdownPct: 4, maxDrawdownUsd: 2000, accountSize: 50000, drawdownType: 'trailing', minTradingDays: 1 },
+  apex_legacy: { name: 'Apex 50K — Legacy ($2,500 drawdown)', profitTargetPct: 6, maxDailyLossPct: null, maxOverallDrawdownPct: 5, maxDrawdownUsd: 2500, accountSize: 50000, drawdownType: 'trailing', minTradingDays: 1 },
   topstep: { name: 'Topstep — Trading Combine', profitTargetPct: 6, maxDailyLossPct: null, maxOverallDrawdownPct: 6, drawdownType: 'trailing', minTradingDays: 0 },
   custom: { name: 'Custom rules', profitTargetPct: 10, maxDailyLossPct: 5, maxOverallDrawdownPct: 10, drawdownType: 'static', minTradingDays: 0 },
 };
@@ -302,7 +303,7 @@ function evaluate(trades, startingBalance, rules) {
     }
     if (!breach && rules.maxOverallDrawdownPct != null) {
       const basis = rules.drawdownType === 'trailing' ? peak : startingBalance;
-      const threshold = basis * (1 - rules.maxOverallDrawdownPct / 100);
+      const threshold = rules.maxDrawdownUsd ? basis - rules.maxDrawdownUsd : basis * (1 - rules.maxOverallDrawdownPct / 100);
       if (balance < threshold) {
         breach = { type: 'drawdown', date: t.date, detail: `Balance ${fmtUSD(balance)} fell below the ${rules.drawdownType} max-drawdown line (${fmtUSD(threshold)}) on ${t.date}` };
       }
@@ -336,7 +337,7 @@ function evaluate(trades, startingBalance, rules) {
 
   const ddBasis = rules.drawdownType === 'trailing' ? peak : startingBalance;
   const ddUsed = rules.drawdownType === 'trailing' ? Math.max(0, peak - balance) : Math.max(0, startingBalance - balance);
-  const ddAllowed = ddBasis * ((rules.maxOverallDrawdownPct || 0) / 100);
+  const ddAllowed = rules.maxDrawdownUsd || ddBasis * ((rules.maxOverallDrawdownPct || 0) / 100);
   const dailyAllowed = rules.maxDailyLossPct != null ? todayLossBasis * (rules.maxDailyLossPct / 100) : null;
 
   return {
@@ -385,8 +386,11 @@ function computeConsistency(trades, totalProfit) {
 }
 
 // ---------------------------------------------------------------------------
-// Performance Coach — builds a rule-based summary from the logged trades.
+// Performance Coach — the AI Coach review comes from NIG's own server (ai-coach.php),
+// which holds the API key. If it cannot answer, a rule-based summary is shown instead.
 // ---------------------------------------------------------------------------
+const AI_COACH_URL = 'https://nigwealth.com/ai-coach.php';
+
 function buildCoachContext(scopedTrades, stats, evalResult, rules, scopeLabel) {
   const dailyAllowed = evalResult.dailyAllowed;
   const dailyLossPct = dailyAllowed ? (evalResult.todayLossAmt / dailyAllowed) * 100 : null;
@@ -627,6 +631,77 @@ const inputStyle = {
 };
 const inputClass = 'w-full rounded-md px-3 py-2 text-sm outline-none focus:ring-2';
 
+// Fixed dollar stop-loss: how many index futures contracts fit into a chosen maximum loss.
+const FUTURES = {
+  MNQ: { name: 'MNQ (Micro Nasdaq)', perPoint: 2 },
+  MES: { name: 'MES (Micro S&P 500)', perPoint: 5 },
+  NQ: { name: 'NQ (E-mini Nasdaq)', perPoint: 20 },
+  ES: { name: 'ES (E-mini S&P 500)', perPoint: 50 },
+};
+const FIXED_LOSSES = [100, 200, 300, 400, 500];
+const STOP_POINTS = [5, 10, 25, 50];
+
+function FixedLossTable() {
+  const [maxLoss, setMaxLoss] = useState(100);
+  const [symbol, setSymbol] = useState('MNQ');
+  const { perPoint } = FUTURES[symbol];
+  const cell = 'py-2 pr-3 align-top';
+  return (
+    <div className="rounded-lg p-5 space-y-4 lg:col-span-2" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+      <div>
+        <div className="text-sm font-semibold" style={{ fontFamily: FONT_DISPLAY }}>Fixed Dollar Stop-Loss</div>
+        <div className="text-xs" style={{ color: C.textDim }}>Choose the most you want to lose on one trade and your contract.</div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <FieldLabel>Fixed loss per trade</FieldLabel>
+          <select className={inputClass} style={inputStyle} value={maxLoss} onChange={e => setMaxLoss(Number(e.target.value))}>
+            {FIXED_LOSSES.map(v => <option key={v} value={v}>{`$${v}`}</option>)}
+          </select>
+        </div>
+        <div>
+          <FieldLabel>Contract</FieldLabel>
+          <select className={inputClass} style={inputStyle} value={symbol} onChange={e => setSymbol(e.target.value)}>
+            {Object.entries(FUTURES).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left" style={{ fontFamily: FONT_MONO }}>
+          <thead>
+            <tr className="text-[11px] uppercase tracking-wide" style={{ color: C.textDim, borderBottom: `1px solid ${C.border}` }}>
+              <th className={cell}>Stop (points)</th>
+              <th className={cell}>Stop (ticks)</th>
+              <th className={cell}>Loss per 1 {symbol}</th>
+              <th className={cell}>Contracts for ${maxLoss}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {STOP_POINTS.map(points => {
+              const perContract = points * perPoint;
+              const contracts = Math.floor(maxLoss / perContract);
+              return (
+                <tr key={points} style={{ borderBottom: `1px solid ${C.border}` }}>
+                  <td className={cell}>{points}</td>
+                  <td className={cell}>{points * 4}</td>
+                  <td className={cell}>{fmtUSD(perContract)}</td>
+                  <td className={cell} style={{ color: contracts > 0 ? C.green : C.red, fontWeight: 600 }}>
+                    {contracts > 0 ? contracts : '0 (stop too wide)'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="text-[11px]" style={{ color: C.textFaint }}>
+        {symbol} is {fmtUSD(perPoint)} per point, {fmtUSD(perPoint / 4)} per tick. Contracts are rounded down, before commissions and exchange fees.
+        Check your Prop Firm rules for the maximum number of contracts.
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Main app
 // ---------------------------------------------------------------------------
@@ -651,6 +726,10 @@ function App() {
       if (s.firmId) setFirmId(s.firmId);
       if (s.rules) setRules(s.rules);
       if (s.startingBalance != null) setStartingBalance(s.startingBalance);
+      // The old Apex preset allowed 6% drawdown, more than Apex gives. Move it to the current preset.
+      if (s.firmId === 'apex' && s.rules && s.rules.maxOverallDrawdownPct === 6 && !s.rules.maxDrawdownUsd) {
+        setRules({ ...FIRM_PRESETS.apex, maxDrawdownUsd: s.startingBalance === 50000 ? 2000 : undefined });
+      }
     }
     const t = loadLocal('pf-trades', null);
     if (t) setTrades(t);
@@ -724,7 +803,9 @@ function App() {
   // Performance coach
   // -------------------------------------------------------------------------
   const [coachScope, setCoachScope] = useState('today');
+  const [coachLoading, setCoachLoading] = useState(false);
   const [coachSummary, setCoachSummary] = useState(null);
+  const [coachSource, setCoachSource] = useState(null);
 
   const latestTradeDate = trades.length ? [...trades].map(t => t.date).sort().slice(-1)[0] : null;
   const scopedTrades = useMemo(() => {
@@ -735,10 +816,37 @@ function App() {
     ? (latestTradeDate ? `today's session (${latestTradeDate})` : "today's session")
     : 'all logged trades';
 
-  function generateSummary() {
+  async function generateSummary() {
+    setCoachLoading(true);
+    setCoachSummary(null);
+    setCoachSource(null);
     const scopedStats = computeStats(scopedTrades);
     const { data } = buildCoachContext(scopedTrades, scopedStats, evalResult, rules, scopeLabel);
-    setCoachSummary(localCoachSummary(data));
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 60000);
+    try {
+      const resp = await fetch(AI_COACH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: stop.signal,
+        body: JSON.stringify({
+          data,
+          trades: scopedTrades.slice(-30).map(t => ({ date: t.date, symbol: t.symbol, side: t.side, pnl: t.pnl, durationMin: t.durationMin, notes: t.notes })),
+        }),
+      });
+      if (!resp.ok) throw new Error('AI Coach unavailable');
+      const json = await resp.json();
+      const text = (json.text || '').trim();
+      if (!text) throw new Error('Empty response');
+      setCoachSummary(text);
+      setCoachSource('ai');
+    } catch (e) {
+      setCoachSummary(localCoachSummary(data));
+      setCoachSource('local');
+    } finally {
+      clearTimeout(timer);
+      setCoachLoading(false);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -904,6 +1012,7 @@ function App() {
   function handleFirmChange(id) {
     setFirmId(id);
     setRules({ ...FIRM_PRESETS[id] });
+    if (FIRM_PRESETS[id].accountSize) setStartingBalance(FIRM_PRESETS[id].accountSize);
   }
   function resetAll() {
     if (!window.confirm('This clears all trades and resets settings to FTMO defaults. Continue?')) return;
@@ -918,8 +1027,8 @@ function App() {
   const profitValue = Math.max(0, evalResult.currentProfit);
   const tradingDaysMax = Math.max(rules.minTradingDays || 0, 1);
   const ddThresholdValue = startingBalance - (rules.drawdownType === 'static'
-    ? startingBalance * ((rules.maxOverallDrawdownPct || 0) / 100)
-    : evalResult.peak * ((rules.maxOverallDrawdownPct || 0) / 100) - (evalResult.peak - startingBalance));
+    ? evalResult.ddAllowed
+    : evalResult.ddAllowed - (evalResult.peak - startingBalance));
 
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
@@ -1137,7 +1246,8 @@ function App() {
                 startingBalance={startingBalance}
                 targetLine={startingBalance + evalResult.profitTargetAmount}
                 ddLine={rules.maxOverallDrawdownPct != null
-                  ? (rules.drawdownType === 'static'
+                  ? (rules.maxDrawdownUsd ? (rules.drawdownType === 'static' ? startingBalance : evalResult.peak) - rules.maxDrawdownUsd
+                    : rules.drawdownType === 'static'
                       ? startingBalance * (1 - rules.maxOverallDrawdownPct / 100)
                       : evalResult.peak * (1 - rules.maxOverallDrawdownPct / 100))
                   : null}
@@ -1405,6 +1515,8 @@ function App() {
               </ProGate>
             </div>
           </div>
+
+          <FixedLossTable />
         </div>
       )}
 
@@ -1575,7 +1687,7 @@ function App() {
             </div>
             <ProGate unlocked={licenseUnlocked} title="The Performance Coach is a Pro feature" onUnlock={() => setTab('settings')}>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-                <div className="text-xs" style={{ color: C.textDim }}>A summary of your performance, built from your logged trades</div>
+                <div className="text-xs" style={{ color: C.textDim }}>AI Coach that provides a summary of your performance</div>
                 <div className="flex items-center gap-2">
                   <select
                     className={inputClass}
@@ -1588,22 +1700,36 @@ function App() {
                   </select>
                   <button
                     onClick={generateSummary}
+                    disabled={coachLoading}
                     className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap disabled:opacity-60"
                     style={{ background: C.amber, color: '#1A1404' }}
                   >
-                    <Sparkles size={15} /> Generate Summary
+                    <Sparkles size={15} /> {coachLoading ? 'Analyzing…' : 'Generate Summary'}
                   </button>
                 </div>
               </div>
               <p className="text-xs leading-relaxed mb-4" style={{ color: C.textFaint }}>
                 Reviews {scopedTrades.length} trade{scopedTrades.length === 1 ? '' : 's'} from {scopeLabel} alongside your
                 current profit-target, drawdown, and daily-loss usage, and suggests what's working and what to adjust.
+                Those numbers, your recent trades and your remarks are sent to an AI service to write the review.
               </p>
 
-              {!coachSummary && (
+              {coachLoading && (
+                <div className="text-sm py-10 text-center" style={{ color: C.textDim }}>Reviewing your trades…</div>
+              )}
+              {!coachLoading && !coachSummary && (
                 <div className="text-sm py-10 text-center" style={{ color: C.textDim }}>Click "Generate Summary" for a performance review.</div>
               )}
-              {coachSummary && <CoachOutput text={coachSummary} />}
+              {!coachLoading && coachSummary && (
+                <>
+                  <CoachOutput text={coachSummary} />
+                  {coachSource === 'local' && (
+                    <p className="text-[11px] mt-4 pt-3" style={{ color: C.textFaint, borderTop: `1px solid ${C.border}` }}>
+                      Basic summary from your numbers. The AI Coach is not reachable right now.
+                    </p>
+                  )}
+                </>
+              )}
             </ProGate>
           </div>
 
@@ -1631,7 +1757,7 @@ function App() {
 
             <div>
               <FieldLabel>Starting account balance ($)</FieldLabel>
-              <input type="number" className={inputClass} style={inputStyle} value={startingBalance} onChange={e => setStartingBalance(parseFloat(e.target.value) || 0)} />
+              <input type="number" className={inputClass} style={inputStyle} value={startingBalance} onChange={e => { setStartingBalance(parseFloat(e.target.value) || 0); if (rules.maxDrawdownUsd) setRules({ ...rules, maxDrawdownUsd: undefined }); }} />
             </div>
 
             <button onClick={resetAll} className="flex items-center gap-2 text-xs px-3 py-2 rounded-md" style={{ background: `${C.red}1A`, color: C.red, border: `1px solid ${C.red}55` }}>
@@ -1660,7 +1786,7 @@ function App() {
             <div>
               <FieldLabel>Max overall drawdown (%)</FieldLabel>
               <div className="grid grid-cols-2 gap-3">
-                <input type="number" step="0.5" className={inputClass} style={inputStyle} value={rules.maxOverallDrawdownPct} onChange={e => setRules({ ...rules, maxOverallDrawdownPct: parseFloat(e.target.value) || 0 })} />
+                <input type="number" step="0.5" className={inputClass} style={inputStyle} value={rules.maxOverallDrawdownPct} onChange={e => setRules({ ...rules, maxOverallDrawdownPct: parseFloat(e.target.value) || 0, maxDrawdownUsd: undefined })} />
                 <select className={inputClass} style={{ ...inputStyle, fontFamily: FONT_BODY }} value={rules.drawdownType} onChange={e => setRules({ ...rules, drawdownType: e.target.value })}>
                   <option value="static">Static (from start balance)</option>
                   <option value="trailing">Trailing (from peak balance)</option>
