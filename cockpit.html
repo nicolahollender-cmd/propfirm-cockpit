@@ -385,10 +385,7 @@ function computeConsistency(trades, totalProfit) {
 }
 
 // ---------------------------------------------------------------------------
-// Performance Coach — builds the analysis context for either an AI-generated
-// review (via the Anthropic API, available when running inside Claude) or a
-// rule-based local summary (used as a fallback, e.g. in the standalone HTML
-// build where no API access is available).
+// Performance Coach — builds a rule-based summary from the logged trades.
 // ---------------------------------------------------------------------------
 function buildCoachContext(scopedTrades, stats, evalResult, rules, scopeLabel) {
   const dailyAllowed = evalResult.dailyAllowed;
@@ -727,9 +724,7 @@ function App() {
   // Performance coach
   // -------------------------------------------------------------------------
   const [coachScope, setCoachScope] = useState('today');
-  const [coachLoading, setCoachLoading] = useState(false);
   const [coachSummary, setCoachSummary] = useState(null);
-  const [coachSource, setCoachSource] = useState(null);
 
   const latestTradeDate = trades.length ? [...trades].map(t => t.date).sort().slice(-1)[0] : null;
   const scopedTrades = useMemo(() => {
@@ -740,34 +735,10 @@ function App() {
     ? (latestTradeDate ? `today's session (${latestTradeDate})` : "today's session")
     : 'all logged trades';
 
-  async function generateSummary() {
-    setCoachLoading(true);
-    setCoachSummary(null);
-    setCoachSource(null);
+  function generateSummary() {
     const scopedStats = computeStats(scopedTrades);
-    const { prompt, data } = buildCoachContext(scopedTrades, scopedStats, evalResult, rules, scopeLabel);
-    try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 1000,
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      });
-      if (!resp.ok) throw new Error('API error');
-      const json = await resp.json();
-      const text = (json.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-      if (!text) throw new Error('Empty response');
-      setCoachSummary(text);
-      setCoachSource('ai');
-    } catch (e) {
-      setCoachSummary(localCoachSummary(data));
-      setCoachSource('local');
-    } finally {
-      setCoachLoading(false);
-    }
+    const { data } = buildCoachContext(scopedTrades, scopedStats, evalResult, rules, scopeLabel);
+    setCoachSummary(localCoachSummary(data));
   }
 
   // -------------------------------------------------------------------------
@@ -888,20 +859,29 @@ function App() {
   const riskAmount = effectiveBalance * (calcRiskPct / 100);
   const positionSize = calcStopLoss > 0 && calcPipValue > 0 ? riskAmount / (calcStopLoss * calcPipValue) : 0;
 
-  const remainingDaily = evalResult.dailyAllowed != null ? Math.max(0, evalResult.dailyAllowed - evalResult.todayLossAmt) : null;
+  // Daily budget still open today. If the last logged trading day is in the past, today starts with a full budget.
+  // Compares against the earlier of the UTC and local date, so a loss is never dropped too early.
+  const now = new Date();
+  const localToday = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const today = localToday < todayStr() ? localToday : todayStr();
+  const lastTradeDay = evalResult.sortedTrades.length ? evalResult.sortedTrades[evalResult.sortedTrades.length - 1].date : null;
+  const remainingDaily = evalResult.dailyAllowed == null ? null
+    : lastTradeDay != null && lastTradeDay >= today ? Math.max(0, evalResult.dailyAllowed - evalResult.todayLossAmt)
+    : evalResult.balance * (rules.maxDailyLossPct / 100);
   const remainingDD = Math.max(0, evalResult.ddAllowed - evalResult.ddUsed);
   const tradesLeftDaily = remainingDaily != null && riskAmount > 0 ? Math.floor(remainingDaily / riskAmount) : null;
   const tradesLeftDD = riskAmount > 0 ? Math.floor(remainingDD / riskAmount) : null;
 
-  // Recommended max risk per trade: the firm's loss limits, split across a
+  // Recommended max risk per trade: what is LEFT of the firm's loss limits, split across a
   // number of trades you'd want to be able to survive in a losing streak.
   const survive = Math.max(1, tradesToSurvive || 1);
-  const maxRiskFromDaily = evalResult.dailyAllowed != null ? evalResult.dailyAllowed / survive : null;
-  const maxRiskFromDD = evalResult.ddAllowed > 0 ? evalResult.ddAllowed / survive : null;
-  const riskCandidates = [maxRiskFromDaily, maxRiskFromDD].filter(v => v != null && v > 0);
-  const recommendedMaxRisk = riskCandidates.length ? Math.min(...riskCandidates) : null;
+  const dailyLeft = rules.maxDailyLossPct > 0 ? remainingDaily : null;
+  const ddLeft = evalResult.ddAllowed > 0 ? remainingDD : null;
+  const limitsLeft = [dailyLeft, ddLeft].filter(v => v != null);
+  const limitLeft = limitsLeft.length ? Math.min(...limitsLeft) : null;
+  const recommendedMaxRisk = limitLeft != null ? limitLeft / survive : null;
   const recommendedMaxRiskPct = recommendedMaxRisk != null && effectiveBalance > 0 ? (recommendedMaxRisk / effectiveBalance) * 100 : null;
-  const bindingConstraint = recommendedMaxRisk != null && recommendedMaxRisk === maxRiskFromDaily ? 'daily loss limit' : 'max drawdown limit';
+  const bindingConstraint = limitLeft != null && limitLeft === dailyLeft ? 'daily loss limit' : 'max drawdown limit';
 
   // Volatility-adjusted sizing — multiplier = normal ATR / today's ATR, capped 0.25x-2.0x.
   // Defaults (50/50) yield a 1.0x multiplier so this never changes existing numbers unless the
@@ -1284,8 +1264,14 @@ function App() {
                       )}
                     </div>
                     <div className="text-xs" style={{ color: C.textDim }}>
-                      Based on the {bindingConstraint} ÷ {survive} trade{survive === 1 ? '' : 's'} — keeping {survive} consecutive
-                      full losses at this size within budget.
+                      {limitLeft > 0 ? (
+                        <>
+                          Based on what is left of your {bindingConstraint} ({fmtUSD(limitLeft)}) ÷ {survive} trade{survive === 1 ? '' : 's'} — keeping {survive} consecutive
+                          full losses at this size within budget.
+                        </>
+                      ) : (
+                        <>No room left in your {bindingConstraint}. Do not take another trade{bindingConstraint === 'daily loss limit' ? ' today' : ' on this account'}.</>
+                      )}
                     </div>
                     <div className="text-sm flex justify-between pt-1" style={{ borderTop: `1px solid ${C.border}` }}>
                       <span style={{ color: C.textDim }}>Your current risk per trade</span>
@@ -1589,7 +1575,7 @@ function App() {
             </div>
             <ProGate unlocked={licenseUnlocked} title="The Performance Coach is a Pro feature" onUnlock={() => setTab('settings')}>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-                <div className="text-xs" style={{ color: C.textDim }}>AI Coach that provides a summary of your performance</div>
+                <div className="text-xs" style={{ color: C.textDim }}>A summary of your performance, built from your logged trades</div>
                 <div className="flex items-center gap-2">
                   <select
                     className={inputClass}
@@ -1602,11 +1588,10 @@ function App() {
                   </select>
                   <button
                     onClick={generateSummary}
-                    disabled={coachLoading}
                     className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap disabled:opacity-60"
                     style={{ background: C.amber, color: '#1A1404' }}
                   >
-                    <Sparkles size={15} /> {coachLoading ? 'Analyzing…' : 'Generate Summary'}
+                    <Sparkles size={15} /> Generate Summary
                   </button>
                 </div>
               </div>
@@ -1615,22 +1600,10 @@ function App() {
                 current profit-target, drawdown, and daily-loss usage, and suggests what's working and what to adjust.
               </p>
 
-              {coachLoading && (
-                <div className="text-sm py-10 text-center" style={{ color: C.textDim }}>Reviewing your trades…</div>
-              )}
-              {!coachLoading && !coachSummary && (
+              {!coachSummary && (
                 <div className="text-sm py-10 text-center" style={{ color: C.textDim }}>Click "Generate Summary" for a performance review.</div>
               )}
-              {!coachLoading && coachSummary && (
-                <>
-                  <CoachOutput text={coachSummary} />
-                  {coachSource === 'local' && (
-                    <p className="text-[11px] mt-4 pt-3" style={{ color: C.textFaint, borderTop: `1px solid ${C.border}` }}>
-                      Generated locally from your logged numbers (AI analysis wasn't available in this context).
-                    </p>
-                  )}
-                </>
-              )}
+              {coachSummary && <CoachOutput text={coachSummary} />}
             </ProGate>
           </div>
 
