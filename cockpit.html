@@ -853,11 +853,13 @@ function App() {
   // Trade journal handlers
   // -------------------------------------------------------------------------
   const [newTrade, setNewTrade] = useState({
-    date: todayStr(), symbol: '', side: 'Buy', size: '', entry: '', sl: '', tp1: '', tp2: '', exit: '', pnl: '', durationMin: '', notes: '',
+    date: todayStr(), symbol: '', side: 'Buy', size: '', entry: '', sl: '', tp1: '', tp2: '', exit: '', result: 'Win', pnl: '', durationMin: '', notes: '',
   });
   function addTrade() {
-    const pnl = parseMoney(newTrade.pnl);
-    if (isNaN(pnl)) return;
+    const amount = parseMoney(newTrade.pnl);
+    if (isNaN(amount)) return;
+    // A trade marked Loss is always negative, with or without a typed minus sign.
+    const pnl = newTrade.result === 'Loss' ? -Math.abs(amount) : amount;
     setTrades(prev => [...prev, {
       id: uid(),
       date: newTrade.date || todayStr(),
@@ -873,7 +875,7 @@ function App() {
       durationMin: newTrade.durationMin === '' ? null : parseFloat(newTrade.durationMin),
       notes: newTrade.notes,
     }]);
-    setNewTrade({ date: todayStr(), symbol: '', side: 'Buy', size: '', entry: '', sl: '', tp1: '', tp2: '', exit: '', pnl: '', durationMin: '', notes: '' });
+    setNewTrade({ date: todayStr(), symbol: '', side: 'Buy', size: '', entry: '', sl: '', tp1: '', tp2: '', exit: '', result: 'Win', pnl: '', durationMin: '', notes: '' });
   }
   function removeTrade(id) {
     setTrades(prev => prev.filter(t => t.id !== id));
@@ -1607,8 +1609,15 @@ function App() {
                 <input type="number" step="any" className={inputClass} style={inputStyle} value={newTrade.exit} onChange={e => setNewTrade({ ...newTrade, exit: e.target.value })} />
               </div>
               <div className="col-span-1">
+                <FieldLabel>Win or Loss</FieldLabel>
+                <select className={inputClass} style={{ ...inputStyle, fontFamily: FONT_BODY, color: newTrade.result === 'Loss' ? C.red : C.green, fontWeight: 700 }} value={newTrade.result} onChange={e => setNewTrade({ ...newTrade, result: e.target.value })}>
+                  <option>Win</option>
+                  <option>Loss</option>
+                </select>
+              </div>
+              <div className="col-span-1">
                 <FieldLabel>P&amp;L ($)</FieldLabel>
-                <input type="number" step="0.01" placeholder="-50.00" className={inputClass} style={inputStyle} value={newTrade.pnl} onChange={e => setNewTrade({ ...newTrade, pnl: e.target.value })} />
+                <input type="number" step="0.01" placeholder="50.00" className={inputClass} style={inputStyle} value={newTrade.pnl} onChange={e => setNewTrade({ ...newTrade, pnl: e.target.value })} />
               </div>
               <div className="col-span-1">
                 <FieldLabel>Duration (min)</FieldLabel>
