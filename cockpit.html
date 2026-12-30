@@ -1175,15 +1175,39 @@ function App() {
               valueLabel={`${fmtPct((evalResult.ddUsed / (evalResult.ddAllowed || 1)) * 100)} used`}
               capLabel={`${rules.maxOverallDrawdownPct}%`}
               sub={<>
-                {fmtUSD(evalResult.ddUsed)} drawdown of {fmtUSD(evalResult.ddAllowed)} allowed
-                {evalResult.ddAllowed > 0 && (
-                  <span className="block mt-2">
-                    <span className="block text-base font-semibold" style={{ color: C.textSoft }}>Account fails below</span>
-                    <span className="block text-3xl font-bold" style={{ color: C.red, fontFamily: FONT_MONO }}>
-                      {fmtUSD((rules.drawdownType === 'trailing' ? evalResult.peak : startingBalance) - evalResult.ddAllowed)}
-                    </span>
-                  </span>
-                )}
+                {fmtUSD(evalResult.ddUsed)} used now, of {fmtUSD(evalResult.ddAllowed)} allowed
+                {evalResult.ddAllowed > 0 && (() => {
+                  const trailing = rules.drawdownType === 'trailing';
+                  const line = (trailing ? evalResult.peak : startingBalance) - evalResult.ddAllowed;
+                  const startLine = startingBalance - (rules.maxDrawdownUsd || startingBalance * ((rules.maxOverallDrawdownPct || 0) / 100));
+                  const room = Math.max(0, evalResult.balance - line);
+                  let high = startingBalance, dip = 0;
+                  evalResult.curve.forEach(c => { if (trailing) high = Math.max(high, c.balance); dip = Math.max(dip, high - c.balance); });
+                  const used = evalResult.ddUsed / evalResult.ddAllowed;
+                  const roomColor = used < 0.6 ? C.green : used < 0.85 ? C.amber : C.red;
+                  return (
+                    <>
+                      <span className="block mt-2 text-base font-semibold" style={{ color: C.textSoft }}>Account fails below</span>
+                      <span className="block text-3xl font-bold" style={{ color: C.red, fontFamily: FONT_MONO }}>{fmtUSD(line)}</span>
+                      {trailing && (
+                        <span className="block text-sm mt-1" style={{ color: C.textSoft }}>
+                          Started at {fmtUSD(startLine)}, moved up <span style={{ color: C.amber, fontWeight: 700 }}>+{fmtUSD(Math.max(0, line - startLine))}</span>
+                        </span>
+                      )}
+                      <span className="block mt-3 pt-2 text-base font-semibold" style={{ color: C.textSoft, borderTop: `1px solid ${C.border}` }}>Room left</span>
+                      <span className="block text-2xl font-bold" style={{ color: roomColor, fontFamily: FONT_MONO }}>{fmtUSD(room)}</span>
+                      <span className="block mt-2 text-base font-semibold" style={{ color: C.textSoft }}>Biggest dip so far</span>
+                      <span className="block text-2xl font-bold" style={{ color: dip > 0 ? C.amber : C.textSoft, fontFamily: FONT_MONO }}>
+                        {fmtUSD(dip)} <span className="text-sm">({fmtPct((dip / evalResult.ddAllowed) * 100)})</span>
+                      </span>
+                      {trailing && (
+                        <span className="block mt-2 text-sm" style={{ color: C.textDim }}>
+                          Based on closed trades. A high during an open trade can move your line higher.
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
               </>}
             />
             <TapeGauge
