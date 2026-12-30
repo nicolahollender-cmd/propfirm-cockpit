@@ -117,6 +117,7 @@ const C = {
   text: '#E9E7E2',
   textDim: '#8B93A3',
   textFaint: '#5C6573',
+  textSoft: '#D3D8E0',
   amber: '#F3D382', // gold accent sampled from the coin's bright rim highlight
   green: '#5ECBA6',
   red: '#E2574C',
@@ -619,8 +620,8 @@ function ProGate({ unlocked, title, onUnlock, children }) {
   );
 }
 
-function FieldLabel({ children }) {
-  return <label className="block text-[11px] uppercase tracking-[0.15em] mb-1" style={{ color: C.textDim, fontFamily: FONT_BODY }}>{children}</label>;
+function FieldLabel({ children, big }) {
+  return <label className={big ? "block text-sm font-medium mb-1" : "block text-[11px] uppercase tracking-[0.15em] mb-1"} style={{ color: big ? C.textSoft : C.textDim, fontFamily: FONT_BODY }}>{children}</label>;
 }
 
 const inputStyle = {
@@ -1401,56 +1402,56 @@ function App() {
               </ProGate>
             </div>
 
-            <div className="rounded-lg p-5 space-y-3" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+            <div className="rounded-lg p-5 space-y-3" style={{ background: C.panel, border: `1px solid ${C.amber}88` }}>
               <div className="flex items-center gap-2">
-                <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: C.textDim }}>Volatility-Adjusted Sizing</div>
+                <h3 className="text-xl font-bold uppercase tracking-wide" style={{ color: C.amber, fontFamily: FONT_DISPLAY }}>Volatility-Adjusted Sizing</h3>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded tracking-widest" style={{ background: `${C.amber}22`, color: C.amber }}>PRO</span>
               </div>
               <ProGate unlocked={licenseUnlocked} title="Volatility-adjusted sizing is a Pro feature" onUnlock={() => setTab('settings')}>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
-                    <FieldLabel>Your normal ATR for this instrument</FieldLabel>
+                    <FieldLabel big>Your normal ATR for this instrument</FieldLabel>
                     <input type="number" step="0.1" className={inputClass} style={inputStyle}
                       value={volTargetPct} onChange={e => setVolTargetPct(parseFloat(e.target.value) || 0)} />
                   </div>
                   <div>
-                    <FieldLabel>Today's ATR reading</FieldLabel>
+                    <FieldLabel big>Today's ATR reading</FieldLabel>
                     <input type="number" step="0.1" className={inputClass} style={inputStyle}
                       value={volForecastPct} onChange={e => setVolForecastPct(parseFloat(e.target.value) || 0)} />
                   </div>
                 </div>
-                <div className="text-[11px]" style={{ color: C.textFaint }}>
+                <div className="text-[15px] leading-relaxed" style={{ color: C.textSoft }}>
                   Read both values straight off your chart's ATR indicator (built into TradingView, MT4/5, NinjaTrader, and cTrader) — same instrument and timeframe for both fields. For "normal ATR," look back 3 months, not just a few weeks — volatility has real seasonal patterns, so a short lookback risks anchoring "normal" to whatever season you happen to be checking in. This does not predict direction — only how large moves are likely to be today.
                 </div>
                 <div className="flex items-center justify-between pt-2" style={{ borderTop: `1px solid ${C.border}` }}>
-                  <span className="text-sm" style={{ color: C.textDim }}>Sizing multiplier</span>
+                  <span className="text-base" style={{ color: C.textSoft }}>Sizing multiplier</span>
                   <span className="text-2xl font-bold" style={{
                     fontFamily: FONT_MONO,
                     color: volRegime === 'storm' ? C.red : volRegime === 'calm' ? C.green : C.amber,
                   }}>{volMultiplier.toFixed(2)}x</span>
                 </div>
-                <div className="text-[11px]" style={{ color: C.textDim }}>
+                <div className="text-[15px] leading-relaxed" style={{ color: C.textSoft }}>
                   Regime: <span style={{ color: volRegime === 'storm' ? C.red : volRegime === 'calm' ? C.green : C.amber, fontWeight: 700, textTransform: 'uppercase' }}>{volRegime}</span>
                 </div>
-                <div className="text-sm flex justify-between pt-1" style={{ borderTop: `1px solid ${C.border}` }}>
-                  <span style={{ color: C.textDim }}>Volatility-adjusted risk this trade</span>
+                <div className="text-base flex justify-between pt-1" style={{ borderTop: `1px solid ${C.border}` }}>
+                  <span style={{ color: C.textSoft }}>Volatility-adjusted risk this trade</span>
                   <span style={{ fontFamily: FONT_MONO, color: C.text }}>{fmtUSD(volAdjustedRiskAmount)} ({volAdjustedRiskPct.toFixed(2)}%)</span>
                 </div>
-                <div className="text-sm flex justify-between">
-                  <span style={{ color: C.textDim }}>Your usual position size</span>
-                  <span style={{ fontFamily: FONT_MONO, color: C.textDim }}>
+                <div className="text-base flex justify-between">
+                  <span style={{ color: C.textSoft }}>Your usual position size</span>
+                  <span style={{ fontFamily: FONT_MONO, color: C.textSoft }}>
                     {positionSize > 0 ? positionSize.toFixed(2) : '—'}
-                    <span className="text-xs font-normal ml-1" style={{ color: C.textDim }}>lots</span>
+                    <span className="text-base font-normal ml-1" style={{ color: C.textSoft }}>lots</span>
                   </span>
                 </div>
-                <div className="text-sm flex justify-between">
-                  <span style={{ color: C.textDim }}>Today's position size</span>
+                <div className="text-base flex justify-between">
+                  <span style={{ color: C.textSoft }}>Today's position size</span>
                   <span style={{ fontFamily: FONT_MONO, color: C.text }}>
                     {volAdjustedPositionSize > 0 ? volAdjustedPositionSize.toFixed(2) : '—'}
-                    <span className="text-xs font-normal ml-1" style={{ color: C.textDim }}>lots</span>
+                    <span className="text-base font-normal ml-1" style={{ color: C.textSoft }}>lots</span>
                   </span>
                 </div>
-                <div className="text-xs leading-relaxed pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+                <div className="text-[15px] leading-relaxed pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textSoft }}>
                   {volMultiplier < 0.99 || volMultiplier > 1.01 ? (
                     <>
                       Today's ATR is {Math.abs(((volForecastPct - volTargetPct) / volTargetPct) * 100).toFixed(0)}% {volForecastPct > volTargetPct ? 'above' : 'below'} your normal level —
@@ -1465,29 +1466,29 @@ function App() {
               </ProGate>
             </div>
 
-            <div className="rounded-lg p-5 space-y-3" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+            <div className="rounded-lg p-5 space-y-3" style={{ background: C.panel, border: `1px solid ${C.amber}88` }}>
               <div className="flex items-center gap-2">
-                <div className="text-[11px] uppercase tracking-[0.2em]" style={{ color: C.textDim }}>NIG Stop Blowing Account Calculator</div>
+                <h3 className="text-xl font-bold uppercase tracking-wide" style={{ color: C.amber, fontFamily: FONT_DISPLAY }}>NIG Stop Blowing Account Calculator</h3>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded tracking-widest" style={{ background: `${C.amber}22`, color: C.amber }}>PRO</span>
               </div>
               <ProGate unlocked={licenseUnlocked} title="Risk of ruin is a Pro feature" onUnlock={() => setTab('settings')}>
-                <div className="text-[11px]" style={{ color: C.textFaint }}>
+                <div className="text-[15px] leading-relaxed" style={{ color: C.textSoft }}>
                   Uses your actual win rate and payoff ratio to check whether your risk per trade above ({calcRiskPct}%) is sound long-run — not just today's setup.
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
-                    <FieldLabel>Your win rate (%)</FieldLabel>
+                    <FieldLabel big>Your win rate (%)</FieldLabel>
                     <input type="number" step="1" min="1" max="99" className={inputClass} style={inputStyle}
                       value={rorWinRate} onChange={e => setRorWinRate(parseFloat(e.target.value) || 0)} />
                   </div>
                   <div>
-                    <FieldLabel>Avg win ÷ avg loss (payoff ratio)</FieldLabel>
+                    <FieldLabel big>Avg win ÷ avg loss (payoff ratio)</FieldLabel>
                     <input type="number" step="0.1" min="0.1" className={inputClass} style={inputStyle}
                       value={rorPayoffRatio} onChange={e => setRorPayoffRatio(parseFloat(e.target.value) || 0)} />
                   </div>
                 </div>
                 <div>
-                  <FieldLabel>Max drawdown you want to avoid (%)</FieldLabel>
+                  <FieldLabel big>Max drawdown you want to avoid (%)</FieldLabel>
                   <input type="number" step="1" min="1" max="100" className={inputClass} style={inputStyle}
                     value={rorDrawdownPct} onChange={e => setRorDrawdownPct(parseFloat(e.target.value) || 0)} />
                 </div>
@@ -1496,16 +1497,16 @@ function App() {
                     <div className="text-2xl font-bold" style={{ fontFamily: FONT_MONO, color: rorDrawdownRisk < 20 ? C.green : rorDrawdownRisk < 60 ? C.amber : C.red }}>
                       {fmtPct(rorDrawdownRisk, rorDrawdownRisk < 1 ? 2 : 1)}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wider mt-1" style={{ color: C.textDim }}>Risk of hitting {rorDrawdownPct}% drawdown</div>
+                    <div className="text-[13px] font-medium mt-1" style={{ color: C.textSoft }}>Risk of hitting {rorDrawdownPct}% drawdown</div>
                   </div>
                   <div className="rounded-md p-3 text-center" style={{ background: C.bg }}>
                     <div className="text-2xl font-bold" style={{ fontFamily: FONT_MONO, color: rorRuinRisk < 5 ? C.green : rorRuinRisk < 30 ? C.amber : C.red }}>
                       {fmtPct(rorRuinRisk, rorRuinRisk < 1 ? 2 : 1)}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wider mt-1" style={{ color: C.textDim }}>Risk of total ruin</div>
+                    <div className="text-[13px] font-medium mt-1" style={{ color: C.textSoft }}>Risk of total ruin</div>
                   </div>
                 </div>
-                <div className="text-xs leading-relaxed pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+                <div className="text-[15px] leading-relaxed pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textSoft }}>
                   {rorEdge <= 0 ? (
                     <>With a {rorWinRate}% win rate and a {rorPayoffRatio}:1 payoff ratio, you don't have a positive edge — the math says this loses money over enough trades, regardless of risk per trade. Fix the win rate or payoff ratio first; changing risk % alone won't save a losing edge.</>
                   ) : rorDrawdownRisk > 50 ? (
